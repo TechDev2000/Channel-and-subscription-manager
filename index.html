@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta name="theme-color" content="#4f46e5">
+    <title>Dashboard - Channel & Subscription Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-analytics-compat.js"></script>
+        <link rel="stylesheet" href="styles.css">
+    <script src="js/theme-manager.js"></script>
+<base target="_blank">
+</head>
+<body class="min-h-screen font-sans overflow-x-hidden">
+
+    <!-- Global Header with Tab Navigation -->
+    <header class="app-header sticky top-0 z-40 safe-area-padding">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-14 sm:h-16">
+                <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                    <div class="w-7 h-7 sm:w-8 sm:h-8 logo-icon rounded-lg flex items-center justify-center shadow-sm flex-shrink-0">
+                        <i class="fas fa-layer-group text-white text-xs sm:text-sm"></i>
+                    </div>
+                    <span class="font-bold text-lg sm:text-xl logo-text truncate">dashboard</span>
+                </div>
+                <div class="flex items-center gap-2 sm:gap-3 flex-shrink-0 ml-2">
+                    <button class="theme-toggle" onclick="themeManager.toggle()" title="Toggle theme">
+                        <i class="fas fa-moon"></i>
+                        <i class="fas fa-sun"></i>
+                    </button>
+                    <div class="flex items-center gap-2 text-xs sm:text-sm px-2 sm:px-3 py-1.5 rounded-lg max-w-[200px] sm:max-w-none" style="background: var(--bg-tertiary); color: var(--text-secondary)">
+                        <i class="fas fa-user-circle text-base sm:text-lg flex-shrink-0"></i>
+                        <span class="hidden sm:inline font-medium truncate">Admin</span>
+                    </div>
+                </div>
+            </div>
+            <div class="hub-nav flex items-center gap-1 -mb-px overflow-x-auto no-scrollbar">
+                <button class="hub-nav-tab active" onclick="switchTab('channels')" id="tab-channels">
+                    <i class="fas fa-tv"></i> Channel Manager
+                </button>
+                <button class="hub-nav-tab" onclick="switchTab('subscriptions')" id="tab-subscriptions">
+                    <i class="fas fa-shield-alt"></i> Sub Manager
+                </button>
+                <button class="hub-nav-tab" onclick="switchTab('zedstream')" id="tab-zedstream">
+                    <i class="fas fa-bolt"></i> Zed Stream
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Toast Container (Global) -->
+    <div id="toastContainer" class="fixed bottom-4 sm:bottom-6 right-4 sm:right-6 left-4 sm:left-auto z-50 flex flex-col gap-2"></div>
+
+    <!-- ==================== CHANNEL MANAGER SECTION ==================== -->
+    <section id="channelsSection" class="hub-section active min-h-screen" style="background: var(--bg-primary)">
+        <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 safe-area-padding">
+
+            <!-- API Setup Card (matching Sub Manager style) -->
+            <div id="channelApiSetup" class="api-card p-4 sm:p-6 mb-6 sm:mb-8">
+                <div class="flex flex-col sm:flex-row items-start gap-3 sm:gap-4">
+                    <div class="api-icon p-2.5 sm:p-3 rounded-lg flex-shrink-0">
+                        <i class="fas fa-cloud text-lg sm:text-xl"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <h2 class="font-semibold text-base sm:text-lg mb-1" style="color: var(--text-primary)">Cloud Storage Settings</h2>
+                        <p class="text-xs sm:text-sm mb-3 sm:mb-4 break-words" style="color: var(--text-secondary)">
+                            Manage your channel data via Pastefy cloud storage. Data auto-saves to local storage.
+                            Get an API key at <a href="https://t.me/tech_wolf_adm" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline font-medium">@tech_wolf_adm</a>
+                        </p>
+                        <div class="flex flex-col sm:flex-row gap-2 sm:gap-3">
+                            <input type="password" id="channelApiKeyInput" placeholder="Paste your API key..." value="mEQy1tvH7DTSuqOW0d8R2duwhwxZVYz0F0kfzRMijbypfrNRUUSTtnxj9AtN" 
+                                class="search-input flex-1 min-h-[44px]">
+                            <button id="saveChannelApiKey" class="btn btn-primary text-sm whitespace-nowrap min-h-[44px]">
+                                <i class="fas fa-plug mr-1"></i>Connect
+                            </button>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-2 sm:gap-3 mt-3 flex-wrap">
+                            <input type="text" id="pasteIdInput" value="sh92Ia4P" placeholder="Paste ID..."
+                                class="search-input min-h-[44px]" style="max-width: 200px;" onchange="updatePasteId()">
+                            <button onclick="loadFromCloud()" class="btn btn-secondary text-sm whitespace-nowrap min-h-[44px]">
+                                <i class="fas fa-download mr-1"></i>Load
+                            </button>
+                            <button onclick="saveToCloud()" class="btn btn-primary text-sm whitespace-nowrap min-h-[44px]">
+                                <i class="fas fa-save mr-1"></i>Save
+                            </button>
+                            <span class="api-status disconnected text-xs px-3 py-2 rounded-lg flex items-center gap-1.5" id="apiStatus">
+                                <i class="fas fa-circle text-[8px]"></i> <span id="apiStatusText">Not Connected</span>
+                            </span>
+                            <span class="sync-indicator text-xs flex items-center gap-1.5" id="syncIndicator">
+                                <i class="fas fa-sync"></i> <span id="syncText">Ready</span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="statsGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8">
+                <div class="stat-card stat-card-blue rounded-xl p-4 sm:p-6 text-white shadow-lg hover:shadow-xl transition-shadow">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-white/70 text-xs sm:text-sm font-medium">Total Channels</p>
+                            <p class="text-2xl sm:text-3xl font-bold mt-1" id="totalChannels">0</p>
+                        </div>
+                        <div class="bg-white/20 p-2 sm:p-3 rounded-lg"><i class="fas fa-tv text-lg sm:text-xl"></i></div>
+                    </div>
+                </div>
+                <div class="stat-card stat-card-green rounded-xl p-4 sm:p-6 text-white shadow-lg hover:shadow-xl transition-shadow">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-white/70 text-xs sm:text-sm font-medium">Categories</p>
+                            <p class="text-2xl sm:text-3xl font-bold mt-1" id="totalCategories">0</p>
+                        </div>
+                        <div class="bg-white/20 p-2 sm:p-3 rounded-lg"><i class="fas fa-th-large text-lg sm:text-xl"></i></div>
+                    </div>
+                </div>
+                <div class="stat-card stat-card-amber rounded-xl p-4 sm:p-6 text-white shadow-lg hover:shadow-xl transition-shadow">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-white/70 text-xs sm:text-sm font-medium">Cloud File ID</p>
+                            <p class="text-lg sm:text-xl font-bold mt-1 font-mono" id="pasteIdDisplay">sh92Ia4P</p>
+                        </div>
+                        <div class="bg-white/20 p-2 sm:p-3 rounded-lg"><i class="fas fa-file-code text-lg sm:text-xl"></i></div>
+                    </div>
+                </div>
+                <div class="stat-card stat-card-purple rounded-xl p-4 sm:p-6 text-white shadow-lg hover:shadow-xl transition-shadow">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-white/70 text-xs sm:text-sm font-medium">Last Sync</p>
+                            <p class="text-xs sm:text-sm font-bold mt-1" id="lastSyncText">Never</p>
+                        </div>
+                        <div class="bg-white/20 p-2 sm:p-3 rounded-lg"><i class="fas fa-clock text-lg sm:text-xl"></i></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-3 sm:gap-4 mb-4 sm:mb-6">
+                <div class="flex items-center gap-1 overflow-x-auto no-scrollbar pb-1" id="categoryFilter"></div>
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full">
+                    <div class="relative flex-1 min-w-0">
+                        <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-sm" style="color: var(--text-tertiary)"></i>
+                        <input type="text" id="searchInput" placeholder="Search channels..." class="search-input min-h-[44px]">
+                    </div>
+                    <div class="flex gap-2 sm:gap-3 flex-shrink-0 flex-wrap">
+                        <button onclick="exportChannels()" class="btn btn-secondary text-sm whitespace-nowrap min-h-[44px]">
+                            <i class="fas fa-file-export mr-1"></i><span class="hidden sm:inline">Export</span><span class="sm:hidden">Exp</span>
+                        </button>
+                        <button onclick="document.getElementById('importFileInput').click()" class="btn btn-secondary text-sm whitespace-nowrap min-h-[44px]">
+                            <i class="fas fa-file-import mr-1"></i><span class="hidden sm:inline">Import</span><span class="sm:hidden">Imp</span>
+                        </button>
+                        <input type="file" id="importFileInput" accept=".json" onchange="importChannels(this)" class="hidden">
+                        <button onclick="openClearModal()" class="btn btn-danger text-sm whitespace-nowrap min-h-[44px]">
+                            <i class="fas fa-trash-alt mr-1"></i><span class="hidden sm:inline">Clear All</span><span class="sm:hidden">Clear</span>
+                        </button>
+                        <button onclick="openModal()" class="btn btn-primary text-sm whitespace-nowrap min-h-[44px] flex-shrink-0">
+                            <i class="fas fa-plus mr-1"></i><span class="hidden sm:inline">Add Channel</span><span class="sm:hidden">Add</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-3 p-3 rounded-lg mb-4 text-xs sm:text-sm" style="background: var(--bg-accent); color: var(--accent-tertiary); border: 1px solid var(--border-accent);" id="reorderControls">
+                <div class="flex items-center gap-2">
+                    <i class="fas fa-info-circle flex-shrink-0"></i>
+                    <span><strong>Tip:</strong> Enable Reorder Mode, then drag the grip handle (☰) to reorder. On mobile, <strong>press and hold</strong> the handle for 0.5s, then drag. Normal scrolling still works everywhere.</span>
+                </div>
+                <div class="sort-controls">
+                    <button onclick="sortChannels('az')" class="sort-btn" id="sortAz"><i class="fas fa-sort-alpha-down"></i> A-Z</button>
+                    <button onclick="sortChannels('za')" class="sort-btn" id="sortZa"><i class="fas fa-sort-alpha-down-alt"></i> Z-A</button>
+                    <button onclick="sortChannels('category')" class="sort-btn" id="sortCategory"><i class="fas fa-th-large"></i> Category</button>
+                    <button onclick="sortChannels('reverse')" class="sort-btn" id="sortReverse"><i class="fas fa-exchange-alt"></i> Reverse</button>
+                    <button onclick="toggleReorderMode()" class="sort-btn" id="reorderModeBtn" style="margin-left: auto;"><i class="fas fa-lock"></i> Reorder Mode</button>
+                </div>
+            </div>
+
+
+            <!-- ==================== COMING UP NEXT WIDGET ==================== -->
+            <div id="comingUpNextWidget" class="card p-4 sm:p-5 mb-6 sm:mb-8" style="border-left: 4px solid var(--accent-primary);">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="font-semibold text-base sm:text-lg flex items-center gap-2" style="color: var(--text-primary)">
+                        <span style="display:inline-flex;width:10px;height:10px;border-radius:50%;background:#ef4444;box-shadow:0 0 8px #ef4444;"></span>
+                        Coming Up Next
+                    </h3>
+                    <div class="flex items-center gap-2">
+                        <span id="upNextCount" class="text-xs px-2 py-0.5 rounded-full font-semibold" style="background: var(--bg-accent); color: var(--accent-tertiary);">0 items</span>
+                        <button onclick="syncUpNextFromCloud()" class="btn btn-secondary text-xs sm:text-sm min-h-[36px]" title="Sync Coming Up Next with the cloud">
+                            <i class="fas fa-cloud-upload-alt mr-1"></i><span class="hidden sm:inline">Sync</span>
+                        </button>
+                        <button onclick="toggleUpNextForm()" class="btn btn-primary text-xs sm:text-sm min-h-[36px]">
+                            <i class="fas fa-plus mr-1"></i><span class="hidden sm:inline">Add Item</span><span class="sm:hidden">Add</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Add / Edit form (hidden by default) -->
+                <div id="upNextForm" class="hidden p-3 sm:p-4 rounded-xl mb-3 space-y-3" style="background: var(--bg-primary); border: 1px solid var(--border-primary);">
+                    <input type="hidden" id="upNextEditId" value="">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="form-label">Title <span style="color: #ef4444">*</span></label>
+                            <input type="text" id="upNextTitle" class="form-input min-h-[44px]" placeholder="e.g. Champions League Final">
+                        </div>
+                        <div>
+                            <label class="form-label">Date & Time <span style="color: #ef4444">*</span></label>
+                            <input type="datetime-local" id="upNextTime" class="form-input min-h-[44px]">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="form-label">Channel / Category (optional)</label>
+                            <input type="text" id="upNextChannel" class="form-input min-h-[44px]" placeholder="e.g. SuperSport or News">
+                        </div>
+                        <div>
+                            <label class="form-label">Note (optional)</label>
+                            <input type="text" id="upNextNote" class="form-input min-h-[44px]" placeholder="e.g. Live coverage">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="form-label">Image URL (optional)</label>
+                            <input type="url" id="upNextImage" class="form-input min-h-[44px]" placeholder="https://...">
+                        </div>
+                        <div>
+                            <label class="form-label">Link Code 1 (optional)</label>
+                            <input type="text" id="upNextLink" class="form-input min-h-[44px]" placeholder="e.g. go:ABC">
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-end gap-2 pt-1">
+                        <button onclick="toggleUpNextForm(true)" class="btn btn-secondary text-xs sm:text-sm min-h-[40px]">Cancel</button>
+                        <button onclick="saveUpNextItem()" class="btn btn-primary text-xs sm:text-sm min-h-[40px]">
+                            <i class="fas fa-save mr-1"></i>Save Item
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Items list -->
+                <div id="upNextList" class="space-y-2"></div>
+                <div id="upNextEmpty" class="text-center py-6 empty-state">
+                    <i class="fas fa-calendar-plus text-3xl mb-2"></i>
+                    <p class="text-sm">Nothing scheduled yet. Click "Add Item" to schedule upcoming content.</p>
+                </div>
+            </div>
+
+<div id="channelsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4"></div>
+        </main>
+    </section>
+
+    <!-- Add/Edit Modal -->
+    <div id="modal" class="fixed inset-0 modal-overlay z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="modal-content rounded-t-2xl sm:rounded-2xl w-full sm:max-w-lg max-h-[92vh] sm:max-h-[90vh] overflow-y-auto modal-enter flex flex-col">
+            <div class="modal-header p-4 sm:p-6 flex items-center justify-between sticky top-0 rounded-t-2xl z-10 flex-shrink-0" style="background: var(--bg-card)">
+                <h2 id="modalTitle" class="text-lg sm:text-xl font-bold" style="color: var(--text-primary)">Add New Channel</h2>
+                <button onclick="closeModal()" class="btn-icon min-h-[44px] min-w-[44px]">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <form id="channelForm" class="p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto" onsubmit="return false;">
+                <div>
+                    <label class="form-label">Channel Name <span style="color: #ef4444">*</span></label>
+                    <input type="text" id="channelName" required class="form-input min-h-[44px]" placeholder="e.g. CNN News">
+                </div>
+                <div>
+                    <label class="form-label">Category <span style="color: #ef4444">*</span></label>
+                    <select id="channelCategory" required class="form-select min-h-[44px]"></select>
+                </div>
+                <div>
+                    <label class="form-label">Image URL <span style="color: #ef4444">*</span></label>
+                    <input type="url" id="channelImage" required class="form-input min-h-[44px]" placeholder="https://...">
+                </div>
+                <div class="p-4 rounded-xl space-y-4" style="background: var(--bg-primary); border: 1px solid var(--border-primary);">
+                    <p class="text-xs font-semibold uppercase tracking-wider" style="color: #22c55e;">
+                        <i class="fas fa-link mr-1"></i> Link Codes
+                    </p>
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <label class="form-label mb-0">Link Code 1</label>
+                            <label class="flex items-center gap-2 cursor-pointer text-xs font-medium" style="color: var(--text-secondary)">
+                                <input type="checkbox" id="link1Toggle" checked onchange="toggleLinkField(1)" class="accent-indigo-500 w-4 h-4">
+                                <span id="link1ToggleText">Enabled</span>
+                            </label>
+                        </div>
+                        <input type="text" id="linkCode1" required class="form-input min-h-[44px]" placeholder="e.g. go:ABC">
+                    </div>
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <label class="form-label mb-0">Link Code 2</label>
+                            <label class="flex items-center gap-2 cursor-pointer text-xs font-medium" style="color: var(--text-secondary)">
+                                <input type="checkbox" id="link2Toggle" checked onchange="toggleLinkField(2)" class="accent-indigo-500 w-4 h-4">
+                                <span id="link2ToggleText">Enabled</span>
+                            </label>
+                        </div>
+                        <input type="text" id="linkCode2" required class="form-input min-h-[44px]" placeholder="e.g. go:DEF">
+                    </div>
+                </div>
+                <div class="p-4 rounded-xl space-y-4" style="background: var(--bg-primary); border: 1px solid var(--border-primary);">
+                    <p class="text-xs font-semibold uppercase tracking-wider" style="color: var(--accent-primary);">
+                        <i class="fas fa-shield-alt mr-1"></i> DRM Settings
+                    </p>
+                    <div>
+                        <label class="form-label">DRM Type</label>
+                        <select id="channelDrmType" class="form-select min-h-[44px]" onchange="toggleDrmFields()">
+                            <option value="none">None</option>
+                            <option value="clearkey">ClearKey</option>
+                        </select>
+                    </div>
+                    <div id="clearkeyFields" class="space-y-3 hidden">
+                        <div>
+                            <label class="form-label">ClearKey Key ID <span style="color: #ef4444">*</span></label>
+                            <input type="text" id="drmKeyId" class="form-input min-h-[44px]" placeholder="e.g. a3b1c2d3e4f56789aabbccddeeff0011">
+                        </div>
+                        <div>
+                            <label class="form-label">ClearKey Key (Hex) <span style="color: #ef4444">*</span></label>
+                            <input type="text" id="drmKey" class="form-input min-h-[44px]" placeholder="e.g. 00112233445566778899aabbccddeeff">
+                        </div>
+                        <div>
+                            <label class="form-label">License Server URL <span style="font-weight: 400; color: var(--text-tertiary)">(optional)</span></label>
+                            <input type="url" id="drmLicenseUrl" class="form-input min-h-[44px]" placeholder="https://license.example.com/clearkey">
+                            <p class="text-xs mt-1" style="color: var(--text-muted)">Provide either a Key ID + Key, a license server URL, or both.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 sm:gap-3 pt-3 sm:pt-4 flex-shrink-0">
+                    <button type="button" onclick="closeModal()" class="btn btn-secondary min-h-[44px]">Cancel</button>
+                    <button type="submit" class="btn btn-primary min-h-[44px]">
+                        <i class="fas fa-save mr-1"></i>Save Channel
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Delete Modal -->
+    <div id="deleteModal" class="fixed inset-0 modal-overlay z-50 hidden flex items-center justify-center p-4">
+        <div class="modal-content rounded-2xl w-full max-w-sm p-6 text-center modal-enter">
+            <div class="text-5xl mb-4" style="color: #eab308;"><i class="fas fa-exclamation-triangle"></i></div>
+            <h2 class="text-xl font-bold mb-2" style="color: var(--text-primary)">Delete Channel</h2>
+            <p class="text-sm mb-6" style="color: var(--text-secondary)">Are you sure you want to delete <strong id="deleteChannelName" style="color: var(--text-primary)">this channel</strong>? This action cannot be undone.</p>
+            <div class="flex flex-col-reverse sm:flex-row gap-2 sm:gap-3 justify-center">
+                <button onclick="closeDeleteModal()" class="btn btn-secondary min-h-[44px]">Cancel</button>
+                <button onclick="confirmDelete()" class="btn btn-danger min-h-[44px]">Delete Channel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Clear All Modal -->
+    <div id="clearModal" class="fixed inset-0 modal-overlay z-50 hidden flex items-center justify-center p-4">
+        <div class="modal-content rounded-2xl w-full max-w-sm p-6 text-center modal-enter">
+            <div class="text-5xl mb-4" style="color: #eab308;"><i class="fas fa-exclamation-triangle"></i></div>
+            <h2 class="text-xl font-bold mb-2" style="color: var(--text-primary)">Clear All Channels</h2>
+            <p class="text-sm mb-6" style="color: var(--text-secondary)">Are you sure you want to delete <strong style="color: var(--text-primary)">ALL</strong> channels? This action cannot be undone.</p>
+            <div class="flex flex-col-reverse sm:flex-row gap-2 sm:gap-3 justify-center">
+                <button onclick="closeClearModal()" class="btn btn-secondary min-h-[44px]">Cancel</button>
+                <button onclick="confirmClearAll()" class="btn btn-danger min-h-[44px]">Clear All</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Export Modal -->
+    <div id="exportModal" class="fixed inset-0 modal-overlay z-50 hidden flex items-center justify-center p-4">
+        <div class="modal-content rounded-2xl w-full max-w-lg p-6 modal-enter">
+            <h2 class="text-xl font-bold mb-4 flex items-center gap-2" style="color: var(--text-primary)">
+                <i class="fas fa-file-export" style="color: var(--accent-primary)"></i>Export Channels
+            </h2>
+            <p class="text-sm mb-4" style="color: var(--text-secondary)">Copy this JSON and save it to your GitHub raw file.</p>
+            <textarea id="exportTextarea" readonly rows="8" class="form-input font-mono text-xs mb-4 resize-y"></textarea>
+            <div class="flex flex-col-reverse sm:flex-row gap-2 sm:gap-3 justify-end">
+                <button onclick="closeExportModal()" class="btn btn-secondary min-h-[44px]">Close</button>
+                <button onclick="copyExport()" class="btn btn-primary min-h-[44px]">
+                    <i class="fas fa-copy mr-1"></i>Copy to Clipboard
+                </button>
+                <button onclick="downloadExport()" class="btn btn-success min-h-[44px]">
+                    <i class="fas fa-download mr-1"></i>Download JSON
+                </button>
+            </div>
+        </div>
+    </div>
+<!-- ==================== SUBSCRIPTION MANAGER SECTION ==================== -->
+    <section id="subscriptionsSection" class="hub-section min-h-screen" style="background: var(--bg-primary)">
+        <div style="display:none">
+            <img id="userAvatar" src="" alt="User avatar">
+            <span id="userEmail"></span>
+        </div>
+
+        <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 safe-area-padding">
+            <!-- API Setup -->
+            <div id="apiSetup" class="api-card p-4 sm:p-6 mb-6 sm:mb-8">
+                <div class="flex flex-col sm:flex-row items-start gap-3 sm:gap-4">
+                    <div class="api-icon p-2.5 sm:p-3 rounded-lg flex-shrink-0">
+                        <i class="fas fa-key text-lg sm:text-xl"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <h2 class="font-semibold text-base sm:text-lg mb-1" style="color: var(--text-primary)">Connect API</h2>
+                        <p class="text-xs sm:text-sm mb-3 sm:mb-4 break-words" style="color: var(--text-secondary)">
+                            Your API key is saved locally in your browser. Get one at 
+                            <a href="https://t.me/tech_wolf_adm" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline font-medium">@tech_wolf_adm</a>
+                        </p>
+                        <div class="flex flex-col sm:flex-row gap-2 sm:gap-3">
+                            <input type="password" id="apiKeyInput" placeholder="Paste your API key..." value="mEQy1tvH7DTSuqOW0d8R2duwhwxZVYz0F0kfzRMijbypfrNRUUSTtnxj9AtN" 
+                                class="search-input flex-1 min-h-[44px]">
+                            <button id="saveApiKey" class="btn btn-primary text-sm whitespace-nowrap min-h-[44px]">
+                                <i class="fas fa-plug mr-1"></i>Connect
+                            </button>
+                        </div>
+                        <!-- Database Status Indicator -->
+                        <div class="flex items-center gap-3 mt-3 flex-wrap">
+                            <span id="dbStatusIndicator" class="db-indicator offline">
+                                <i class="fas fa-database"></i> <span>Database Offline</span>
+                            </span>
+                            <span id="dbSyncIndicator" class="db-indicator offline">
+                                <i class="fas fa-sync"></i> <span>Not Synced</span>
+                            </span>
+                            <span id="dbLastSync" class="text-xs" style="color: var(--text-muted)">Last sync: Never</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Content -->
+            <div id="mainContent" class="hidden">
+                <!-- Expiring Alert -->
+                <div id="expiringAlert"></div>
+
+                <!-- Stats Grid -->
+                <div id="subStatsGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8"></div>
+
+                <!-- Firebase Analytics Dashboard -->
+                <div class="analytics-card p-4 sm:p-6 mb-6 sm:mb-8">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center text-white shadow-sm flex-shrink-0">
+                                <i class="fas fa-chart-line text-lg sm:text-xl"></i>
+                            </div>
+                            <div>
+                                <h2 class="font-semibold text-base sm:text-lg" style="color: var(--text-primary)">Firebase Analytics</h2>
+                                <p class="text-xs sm:text-sm" style="color: var(--text-secondary)">Real-time usage metrics</p>
+                            </div>
+                        </div>
+                        <button onclick="app.refreshAnalytics()" class="btn-icon" title="Refresh">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                    </div>
+                    <div id="analyticsGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                        <div class="analytics-metric orange">
+                            <p class="text-orange-500 text-xs sm:text-sm font-medium mb-1">Page Views</p>
+                            <p id="analyticsPageViews" class="text-2xl sm:text-3xl font-bold" style="color: var(--text-primary)">--</p>
+                            <p class="text-xs mt-1" style="color: var(--text-secondary)">Total visits</p>
+                        </div>
+                        <div class="analytics-metric blue">
+                            <p class="text-blue-500 text-xs sm:text-sm font-medium mb-1">API Connections</p>
+                            <p id="analyticsApiConnects" class="text-2xl sm:text-3xl font-bold" style="color: var(--text-primary)">--</p>
+                            <p class="text-xs mt-1" style="color: var(--text-secondary)">Successful connects</p>
+                        </div>
+                        <div class="analytics-metric green">
+                            <p class="text-emerald-500 text-xs sm:text-sm font-medium mb-1">Subscriptions Added</p>
+                            <p id="analyticsSubsAdded" class="text-2xl sm:text-3xl font-bold" style="color: var(--text-primary)">--</p>
+                            <p class="text-xs mt-1" style="color: var(--text-secondary)">New subscriptions</p>
+                        </div>
+                        <div class="analytics-metric purple">
+                            <p class="text-purple-500 text-xs sm:text-sm font-medium mb-1">Renewals</p>
+                            <p id="analyticsRenewals" class="text-2xl sm:text-3xl font-bold" style="color: var(--text-primary)">--</p>
+                            <p class="text-xs mt-1" style="color: var(--text-secondary)">Total renewals</p>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-4" style="border-top: 1px solid var(--border-secondary)">
+                        <h3 class="text-sm font-semibold mb-3" style="color: var(--text-primary)">Subscription Tier Distribution</h3>
+                        <div id="tierDistributionGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3"></div>
+                    </div>
+                </div>
+
+                <!-- Controls Bar -->
+                <div class="flex flex-col gap-3 sm:gap-4 mb-4 sm:mb-6">
+                    <div class="filter-tabs flex items-center gap-1 overflow-x-auto no-scrollbar w-full">
+                        <button class="filter-tab active" data-filter="all">All</button>
+                        <button class="filter-tab" data-filter="active">Active</button>
+                        <button class="filter-tab" data-filter="expiring">Expiring</button>
+                        <button class="filter-tab" data-filter="expired">Expired</button>
+                        <button class="filter-tab" data-filter="tier-premium">Premium+</button>
+                    </div>
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full">
+                        <div class="relative flex-1 min-w-0">
+                            <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-sm" style="color: var(--text-tertiary)"></i>
+                            <input type="text" id="subSearchInput" placeholder="Search subscriptions..." 
+                                class="search-input min-h-[44px]">
+                        </div>
+                        <div class="flex gap-2 sm:gap-3 flex-shrink-0">
+                            <select id="sortSelect" class="select-input min-h-[44px] flex-1 sm:flex-none">
+                                <option value="expiry-asc">Expiry: Soonest</option>
+                                <option value="expiry-desc">Expiry: Latest</option>
+                                <option value="price-asc">Price: Low to High</option>
+                                <option value="price-desc">Price: High to Low</option>
+                                <option value="name-asc">Name: A-Z</option>
+                                <option value="name-desc">Name: Z-A</option>
+                                <option value="tier-desc">Tier: High to Low</option>
+                                <option value="tier-asc">Tier: Low to High</option>
+                            </select>
+                            <button id="addSubscription" class="btn btn-primary text-sm whitespace-nowrap min-h-[44px] flex-shrink-0">
+                                <i class="fas fa-plus"></i><span class="hidden sm:inline">Add</span><span class="sm:hidden">New</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Subscriptions List -->
+                <div id="subscriptionsList" class="space-y-3 sm:space-y-4"></div>
+            </div>
+        </main>
+    </section>
+
+    <!-- Subscription Modal -->
+    <div id="subModal" class="fixed inset-0 modal-overlay z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="modal-content rounded-t-2xl sm:rounded-2xl w-full sm:max-w-lg max-h-[92vh] sm:max-h-[90vh] overflow-y-auto modal-enter flex flex-col">
+            <div class="modal-header p-4 sm:p-6 flex items-center justify-between sticky top-0 rounded-t-2xl z-10 flex-shrink-0" style="background: var(--bg-card)">
+                <h2 id="subModalTitle" class="text-lg sm:text-xl font-bold" style="color: var(--text-primary)">Add Subscription</h2>
+                <button id="closeModal" class="btn-icon min-h-[44px] min-w-[44px]">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <form id="subForm" class="p-4 sm:p-6 space-y-3 sm:space-y-4 overflow-y-auto" onsubmit="return false;">
+                <input type="hidden" id="editId">
+                <div class="col-span-1 sm:col-span-2">
+                    <label class="form-label">Device Limit <span style="color: #ef4444">*</span></label>
+                    <div class="flex items-center gap-3 mb-2">
+                        <input type="range" id="deviceLimit" min="1" max="15" value="1" 
+                            class="flex-1 h-2 rounded-lg appearance-none cursor-pointer" 
+                            style="background: var(--progress-bg);"
+                            oninput="document.getElementById('deviceLimitValue').textContent = this.value + ' device' + (this.value > 1 ? 's' : '')">
+                        <span id="deviceLimitValue" class="text-sm font-semibold whitespace-nowrap" style="color: var(--accent-primary); min-width: 90px;">1 device</span>
+                    </div>
+                    <div class="flex gap-2 flex-wrap">
+                        <button type="button" onclick="document.getElementById('deviceLimit').value=1; document.getElementById('deviceLimitValue').textContent='1 device'" class="px-2 py-1 rounded text-xs font-medium" style="background: var(--bg-tertiary); color: var(--text-secondary); border: 1px solid var(--border-primary);">1</button>
+                        <button type="button" onclick="document.getElementById('deviceLimit').value=2; document.getElementById('deviceLimitValue').textContent='2 devices'" class="px-2 py-1 rounded text-xs font-medium" style="background: var(--bg-tertiary); color: var(--text-secondary); border: 1px solid var(--border-primary);">2</button>
+                        <button type="button" onclick="document.getElementById('deviceLimit').value=3; document.getElementById('deviceLimitValue').textContent='3 devices'" class="px-2 py-1 rounded text-xs font-medium" style="background: var(--bg-tertiary); color: var(--text-secondary); border: 1px solid var(--border-primary);">3</button>
+                        <button type="button" onclick="document.getElementById('deviceLimit').value=5; document.getElementById('deviceLimitValue').textContent='5 devices'" class="px-2 py-1 rounded text-xs font-medium" style="background: var(--bg-tertiary); color: var(--text-secondary); border: 1px solid var(--border-primary);">5</button>
+                        <button type="button" onclick="document.getElementById('deviceLimit').value=10; document.getElementById('deviceLimitValue').textContent='10 devices'" class="px-2 py-1 rounded text-xs font-medium" style="background: var(--bg-tertiary); color: var(--text-secondary); border: 1px solid var(--border-primary);">10</button>
+                        <button type="button" onclick="document.getElementById('deviceLimit').value=15; document.getElementById('deviceLimitValue').textContent='15 devices'" class="px-2 py-1 rounded text-xs font-medium" style="background: var(--bg-tertiary); color: var(--text-secondary); border: 1px solid var(--border-primary);">Max (15)</button>
+                    </div>
+                    <p class="text-xs mt-1" style="color: var(--text-muted)">Maximum devices allowed on this subscription (1-15)</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                    <div class="col-span-1 sm:col-span-2">
+                        <label class="form-label">Service Name <span style="color: #ef4444">*</span></label>
+                        <input type="text" id="serviceName" required class="form-input min-h-[44px]" placeholder="e.g., Netflix, Spotify">
+                    </div>
+                    <div class="col-span-1 sm:col-span-2">
+                        <label class="form-label">Subscription Email</label>
+                        <input type="email" id="subEmail" class="form-input min-h-[44px]" placeholder="e.g., john@example.com">
+                    </div>
+                    <div class="col-span-1 sm:col-span-1">
+                        <label class="form-label">Plan Name</label>
+                        <input type="text" id="planName" class="form-input min-h-[44px]" placeholder="e.g., Premium">
+                    </div>
+                    <div class="col-span-1 sm:col-span-1">
+                        <label class="form-label">Plan Type</label>
+                        <select id="planType" class="select-input min-h-[44px] w-full">
+                            <option value="basic">Basic</option>
+                            <option value="pro">Pro</option>
+                            <option value="premium">Premium</option>
+                            <option value="enterprise">Enterprise</option>
+                        </select>
+                    </div>
+                    <div class="col-span-1 sm:col-span-1">
+                        <label class="form-label">Subscription Tier</label>
+                        <select id="subTier" class="select-input min-h-[44px] w-full">
+                            <option value="standard">Standard</option>
+                            <option value="basic">Basic</option>
+                            <option value="premium">Premium</option>
+                            <option value="gold">Gold</option>
+                            <option value="platinum">Platinum</option>
+                            <option value="enterprise">Enterprise</option>
+                        </select>
+                    </div>
+                    <div class="col-span-1 sm:col-span-1">
+                        <label class="form-label">Price (ZMW)</label>
+                        <input type="number" id="price" step="0.01" min="0" class="form-input min-h-[44px]" placeholder="150.00">
+                    </div>
+                    <div class="col-span-1 sm:col-span-1">
+                        <label class="form-label">Billing Cycle</label>
+                        <select id="billingCycle" class="select-input min-h-[44px] w-full">
+                            <option value="daily">Daily</option>
+                            <option value="weekly">Weekly</option>
+                            <option value="monthly" selected>Monthly</option>
+                            <option value="quarterly">Quarterly</option>
+                            <option value="yearly">Yearly</option>
+                        </select>
+                    </div>
+                    <div class="col-span-1 sm:col-span-2">
+                        <label class="form-label">Expiry Date <span style="color: #ef4444">*</span></label>
+                        <input type="date" id="expiryDate" required class="form-input min-h-[44px]">
+                    </div>
+                    <div class="col-span-1 sm:col-span-2">
+                        <label class="flex items-center gap-3 cursor-pointer p-3 rounded-lg transition-colors min-h-[44px]" style="border: 1px solid var(--border-primary)">
+                            <input type="checkbox" id="autoRenew" class="form-checkbox w-5 h-5 rounded flex-shrink-0">
+                            <div>
+                                <span class="text-sm font-medium block" style="color: var(--text-primary)">Enable Auto-Renewal</span>
+                                <span class="text-xs" style="color: var(--text-secondary)">Automatically renew 3 days before expiry</span>
+                            </div>
+                        </label>
+                    </div>
+                    <div id="renewalOptions" class="col-span-1 sm:col-span-2 hidden">
+                        <label class="form-label">Renewal Behavior</label>
+                        <select id="renewalType" class="select-input min-h-[44px] w-full">
+                            <option value="auto">Automatic (renew 3 days before expiry)</option>
+                            <option value="remind">Remind Only</option>
+                            <option value="manual">Manual Approval</option>
+                        </select>
+                    </div>
+                    <div class="col-span-1 sm:col-span-2">
+                        <label class="form-label">Notes</label>
+                        <textarea id="notes" rows="3" class="form-input resize-none" placeholder="Additional details..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 sm:gap-3 pt-3 sm:pt-4 flex-shrink-0">
+                    <button type="button" id="cancelForm" class="btn btn-secondary min-h-[44px]">Cancel</button>
+                    <button type="button" id="submitSubscription" class="btn btn-primary min-h-[44px]">
+                        <i class="fas fa-save mr-1"></i>Save Subscription
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== ZED STREAM COMPATIBILITY SECTION ==================== -->
+    <section id="zedstreamSection" class="hub-section min-h-screen" style="background: var(--bg-primary)">
+        <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 safe-area-padding">
+
+            <!-- Zed Stream Header Card -->
+            <div class="api-card p-4 sm:p-6 mb-6 sm:mb-8" style="background: linear-gradient(135deg, var(--bg-card) 0%, rgba(239,68,68,0.05) 100%); border-color: rgba(239,68,68,0.2);">
+                <div class="flex flex-col sm:flex-row items-start gap-3 sm:gap-4">
+                    <div class="p-2.5 sm:p-3 rounded-lg flex-shrink-0" style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);">
+                        <i class="fas fa-bolt text-white text-lg sm:text-xl"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-2 mb-1">
+                            <h2 class="font-semibold text-base sm:text-lg" style="color: var(--text-primary)">Zed Stream TV Hub Integration</h2>
+                            <span class="zed-stream-badge"><i class="fas fa-tv"></i> LIVE</span>
+                        </div>
+                        <p class="text-xs sm:text-sm mb-3 sm:mb-4 break-words" style="color: var(--text-secondary)">
+                            Manage subscriptions that are compatible with Zed Stream TV Hub. Subscriptions here are stored in the same <code>subscription_master_index</code> format that Zed Stream reads for access control, device limits, and tier-based content gating.
+                        </p>
+                        <div class="flex flex-col sm:flex-row gap-2 sm:gap-3 flex-wrap">
+                            <div class="flex items-center gap-2 px-3 py-2 rounded-lg" style="background: var(--bg-primary); border: 1px solid var(--border-primary);">
+                                <i class="fas fa-database text-sm" style="color: var(--accent-primary)"></i>
+                                <span class="text-xs font-medium" style="color: var(--text-secondary)">Master Index:</span>
+                                <span id="zedMasterPasteId" class="text-xs font-mono" style="color: var(--accent-primary)">--</span>
+                            </div>
+                            <div class="flex items-center gap-2 px-3 py-2 rounded-lg" style="background: var(--bg-primary); border: 1px solid var(--border-primary);">
+                                <i class="fas fa-folder text-sm" style="color: var(--accent-primary)"></i>
+                                <span class="text-xs font-medium" style="color: var(--text-secondary)">Folder:</span>
+                                <span id="zedFolderId" class="text-xs font-mono" style="color: var(--accent-primary)">--</span>
+                            </div>
+                            <span id="zedSyncStatus" class="zed-stream-sync-status unsynced">
+                                <i class="fas fa-times-circle"></i> <span>Not Synced</span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Zed Stream Stats -->
+            <div id="zedStatsGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8">
+                <div class="stat-card stat-card-blue rounded-xl p-4 sm:p-6 text-white shadow-lg hover:shadow-xl transition-shadow">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-white/70 text-xs sm:text-sm font-medium">Zed-Ready Subs</p>
+                            <p class="text-2xl sm:text-3xl font-bold mt-1" id="zedTotalSubs">0</p>
+                        </div>
+                        <div class="bg-white/20 p-2 sm:p-3 rounded-lg"><i class="fas fa-users text-lg sm:text-xl"></i></div>
+                    </div>
+                </div>
+                <div class="stat-card stat-card-green rounded-xl p-4 sm:p-6 text-white shadow-lg hover:shadow-xl transition-shadow">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-white/70 text-xs sm:text-sm font-medium">Active Access</p>
+                            <p class="text-2xl sm:text-3xl font-bold mt-1" id="zedActiveAccess">0</p>
+                        </div>
+                        <div class="bg-white/20 p-2 sm:p-3 rounded-lg"><i class="fas fa-check-circle text-lg sm:text-xl"></i></div>
+                    </div>
+                </div>
+                <div class="stat-card stat-card-amber rounded-xl p-4 sm:p-6 text-white shadow-lg hover:shadow-xl transition-shadow">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-white/70 text-xs sm:text-sm font-medium">Expired / Blocked</p>
+                            <p class="text-2xl sm:text-3xl font-bold mt-1" id="zedBlocked">0</p>
+                        </div>
+                        <div class="bg-white/20 p-2 sm:p-3 rounded-lg"><i class="fas fa-ban text-lg sm:text-xl"></i></div>
+                    </div>
+                </div>
+                <div class="stat-card stat-card-purple rounded-xl p-4 sm:p-6 text-white shadow-lg hover:shadow-xl transition-shadow">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-white/70 text-xs sm:text-sm font-medium">Total Devices</p>
+                            <p class="text-2xl sm:text-3xl font-bold mt-1" id="zedTotalDevices">0</p>
+                        </div>
+                        <div class="bg-white/20 p-2 sm:p-3 rounded-lg"><i class="fas fa-mobile-alt text-lg sm:text-xl"></i></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="flex flex-col sm:flex-row gap-2 sm:gap-3 mb-6 sm:mb-8">
+                <button onclick="zedApp.syncToZedStream()" class="btn btn-primary text-sm min-h-[44px] flex-1">
+                    <i class="fas fa-sync-alt mr-1"></i>Sync All to Zed Stream Format
+                </button>
+                <button onclick="zedApp.validateAllForZed()" class="btn btn-secondary text-sm min-h-[44px] flex-1">
+                    <i class="fas fa-shield-alt mr-1"></i>Validate All for Zed Access
+                </button>
+                <button onclick="zedApp.showZedConfigModal()" class="btn btn-secondary text-sm min-h-[44px] flex-1">
+                    <i class="fas fa-cog mr-1"></i>Zed Stream Config
+                </button>
+            </div>
+
+            <!-- Zed Stream Subscriptions List -->
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-semibold text-base sm:text-lg" style="color: var(--text-primary)">
+                    <i class="fas fa-list mr-2" style="color: var(--accent-primary)"></i>Zed Stream Subscription Registry
+                </h3>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs" style="color: var(--text-muted)">Auto-sync:</span>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="zedAutoSync" class="sr-only peer" onchange="zedApp.toggleAutoSync(this.checked)">
+                        <div class="w-9 h-5 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+                    </label>
+                </div>
+            </div>
+
+            <div id="zedSubscriptionsList" class="space-y-3 sm:space-y-4"></div>
+
+            <!-- Zed Stream Info Panel -->
+            <div class="mt-8 p-4 sm:p-6 rounded-2xl" style="background: var(--bg-card); border: 1px solid var(--border-primary);">
+                <h3 class="font-semibold text-sm sm:text-base mb-3" style="color: var(--text-primary)">
+                    <i class="fas fa-info-circle mr-2" style="color: var(--accent-primary)"></i>How Zed Stream Compatibility Works
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+                    <div class="p-3 rounded-xl" style="background: var(--bg-primary); border: 1px solid var(--border-secondary);">
+                        <div class="w-8 h-8 rounded-lg flex items-center justify-center mb-2" style="background: var(--bg-accent); color: var(--accent-tertiary);">
+                            <i class="fas fa-envelope text-sm"></i>
+                        </div>
+                        <p class="text-sm font-medium mb-1" style="color: var(--text-primary)">Email Matching</p>
+                        <p class="text-xs" style="color: var(--text-secondary)">Zed Stream matches the logged-in user's email against the <code>subEmail</code> field in subscriptions.</p>
+                    </div>
+                    <div class="p-3 rounded-xl" style="background: var(--bg-primary); border: 1px solid var(--border-secondary);">
+                        <div class="w-8 h-8 rounded-lg flex items-center justify-center mb-2" style="background: var(--bg-accent); color: var(--accent-tertiary);">
+                            <i class="fas fa-calendar-times text-sm"></i>
+                        </div>
+                        <p class="text-sm font-medium mb-1" style="color: var(--text-primary)">Expiry Checking</p>
+                        <p class="text-xs" style="color: var(--text-secondary)">Expired subscriptions trigger the subscription gate popup with option to renew or logout.</p>
+                    </div>
+                    <div class="p-3 rounded-xl" style="background: var(--bg-primary); border: 1px solid var(--border-secondary);">
+                        <div class="w-8 h-8 rounded-lg flex items-center justify-center mb-2" style="background: var(--bg-accent); color: var(--accent-tertiary);">
+                            <i class="fas fa-mobile-alt text-sm"></i>
+                        </div>
+                        <p class="text-sm font-medium mb-1" style="color: var(--text-primary)">Device Limits</p>
+                        <p class="text-xs" style="color: var(--text-secondary)">Each subscription has a <code>deviceLimit</code>. Zed Stream enforces this and shows a device manager popup when exceeded.</p>
+                    </div>
+                    <div class="p-3 rounded-xl" style="background: var(--bg-primary); border: 1px solid var(--border-secondary);">
+                        <div class="w-8 h-8 rounded-lg flex items-center justify-center mb-2" style="background: var(--bg-accent); color: var(--accent-tertiary);">
+                            <i class="fas fa-crown text-sm"></i>
+                        </div>
+                        <p class="text-sm font-medium mb-1" style="color: var(--text-primary)">Tier Gating</p>
+                        <p class="text-xs" style="color: var(--text-secondary)">Premium/Gold/Platinum tiers unlock mature (18+) content. Standard/Basic tiers hide mature channels.</p>
+                    </div>
+                    <div class="p-3 rounded-xl" style="background: var(--bg-primary); border: 1px solid var(--border-secondary);">
+                        <div class="w-8 h-8 rounded-lg flex items-center justify-center mb-2" style="background: var(--bg-accent); color: var(--accent-tertiary);">
+                            <i class="fas fa-sync text-sm"></i>
+                        </div>
+                        <p class="text-sm font-medium mb-1" style="color: var(--text-primary)">Auto-Renewal</p>
+                        <p class="text-xs" style="color: var(--text-secondary)">When autoRenew is enabled, Zed Stream's polling (every 30s) will renew subscriptions 3 days before expiry.</p>
+                    </div>
+                    <div class="p-3 rounded-xl" style="background: var(--bg-primary); border: 1px solid var(--border-secondary);">
+                        <div class="w-8 h-8 rounded-lg flex items-center justify-center mb-2" style="background: var(--bg-accent); color: var(--accent-tertiary);">
+                            <i class="fas fa-sign-out-alt text-sm"></i>
+                        </div>
+                        <p class="text-sm font-medium mb-1" style="color: var(--text-primary)">Force Logout</p>
+                        <p class="text-xs" style="color: var(--text-secondary)">The <code>checkForceLogout</code> function removes expired subscriptions and logs out users with no valid access.</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </section>
+
+    <!-- Zed Stream Config Modal -->
+    <div id="zedConfigModal" class="fixed inset-0 modal-overlay z-50 hidden flex items-center justify-center p-4">
+        <div class="modal-content rounded-2xl w-full max-w-lg p-6 modal-enter">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-bold" style="color: var(--text-primary)">Zed Stream Configuration</h2>
+                <button onclick="document.getElementById('zedConfigModal').classList.add('hidden')" class="btn-icon min-h-[44px] min-w-[44px]">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label class="form-label">Zed Stream Master Paste ID</label>
+                    <input type="text" id="zedConfigMasterId" class="form-input min-h-[44px]" placeholder="Paste ID for subscription_master_index...">
+                    <p class="text-xs mt-1" style="color: var(--text-muted)">The paste ID that Zed Stream reads for subscription data</p>
+                </div>
+                <div>
+                    <label class="form-label">Polling Interval (seconds)</label>
+                    <input type="number" id="zedConfigPollInterval" class="form-input min-h-[44px]" value="30" min="10" max="300">
+                    <p class="text-xs mt-1" style="color: var(--text-muted)">How often Zed Stream checks for subscription updates (10-300s)</p>
+                </div>
+                <div>
+                    <label class="form-label">Default Device Limit</label>
+                    <input type="number" id="zedConfigDefaultDevices" class="form-input min-h-[44px]" value="1" min="1" max="15">
+                </div>
+                <div class="flex items-center gap-2 p-3 rounded-lg" style="background: var(--bg-primary); border: 1px solid var(--border-primary);">
+                    <input type="checkbox" id="zedConfigEnforceExpiry" checked class="w-4 h-4">
+                    <label class="text-sm" style="color: var(--text-primary)">Enforce expiry dates (block expired subscriptions)</label>
+                </div>
+                <div class="flex items-center gap-2 p-3 rounded-lg" style="background: var(--bg-primary); border: 1px solid var(--border-primary);">
+                    <input type="checkbox" id="zedConfigEnforceDevices" checked class="w-4 h-4">
+                    <label class="text-sm" style="color: var(--text-primary)">Enforce device limits</label>
+                </div>
+                <div class="flex items-center gap-2 p-3 rounded-lg" style="background: var(--bg-primary); border: 1px solid var(--border-primary);">
+                    <input type="checkbox" id="zedConfigEnforceTier" checked class="w-4 h-4">
+                    <label class="text-sm" style="color: var(--text-primary)">Enforce tier-based content gating (mature content)</label>
+                </div>
+            </div>
+            <div class="modal-footer flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 sm:gap-3 pt-4 mt-4">
+                <button onclick="document.getElementById('zedConfigModal').classList.add('hidden')" class="btn btn-secondary min-h-[44px]">Cancel</button>
+                <button onclick="zedApp.saveZedConfig()" class="btn btn-primary min-h-[44px]">
+                    <i class="fas fa-save mr-1"></i>Save Config
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Zed Stream Validation Results Modal -->
+    <div id="zedValidationModal" class="fixed inset-0 modal-overlay z-50 hidden flex items-center justify-center p-4">
+        <div class="modal-content rounded-2xl w-full max-w-lg p-6 modal-enter max-h-[80vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-bold" style="color: var(--text-primary)">Zed Stream Validation Results</h2>
+                <button onclick="document.getElementById('zedValidationModal').classList.add('hidden')" class="btn-icon min-h-[44px] min-w-[44px]">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <div id="zedValidationResults" class="space-y-2"></div>
+            <div class="modal-footer flex justify-end gap-2 pt-4 mt-4">
+                <button onclick="document.getElementById('zedValidationModal').classList.add('hidden')" class="btn btn-secondary min-h-[44px]">Close</button>
+            </div>
+        </div>
+    </div>
+
+            <!-- DragDropTouch Polyfill for Mobile Drag & Drop Support -->
+    <script type="module" src="js/drag-drop-touch.js"></script>
+
+<!-- ==================== CHANNEL MANAGER JAVASCRIPT ==================== -->
+    <script src="js/channel-manager.js"></script>
+<!-- ==================== SUBSCRIPTION MANAGER JAVASCRIPT ==================== -->
+    <script src="js/subscription-manager.js"></script>
+
+    <!-- ==================== ZED STREAM COMPATIBILITY JAVASCRIPT ==================== -->
+    <script src="js/zed-stream.js"></script>
+
+    <!-- ==================== HUB NAVIGATION JAVASCRIPT ==================== -->
+    <script src="js/hub-navigation.js"></script>
+</body>
+</html>
